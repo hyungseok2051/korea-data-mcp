@@ -96,3 +96,13 @@ async def test_realestate_requires_known_district():
         )
     save("free_realestate_bad_region", text)
     assert "Could not find the district" in text
+
+
+async def test_chart_works_without_any_key_and_others_explain_setup():
+    """The key-free path: charts answer, data.go.kr tools explain what is missing."""
+    async with mcp_session(DATA_GO_KR_API_KEY="") as session:
+        chart = await call_text(session, "korea_kpop_top_charts", {"limit": 3})
+        grants_text = await call_text(session, "korea_startup_grants_search", {"limit": 3})
+    assert "Apple Music Korea" in chart
+    assert "data.go.kr API key not configured" in grants_text
+    assert "Traceback" not in grants_text

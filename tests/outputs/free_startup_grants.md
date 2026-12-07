@@ -22,4 +22,4 @@ scanned 700 announcements
    - Target: 중소기업 · Category: 기술 · Region: 전북 · Deadline: 2027-01-06 (D-29) (open)
    - https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000128284
 
-_Source: K-Startup (data.go.kr/15125364) + 기업마당 bizinfo (data.go.kr/15157820). Fetched 2026-12-08 00:30 KST._
+_Source: K-Startup (data.go.kr/15125364) + 기업마당 bizinfo (data.go.kr/15157820). Fetched 2026-12-08 00:33 KST._
