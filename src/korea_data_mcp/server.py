@@ -54,6 +54,18 @@ def _missing_key_message() -> str:
     )
 
 
+def _cap_limit(limit: int, cap: int) -> tuple[int, bool]:
+    """Free tools are capped; Pro tools raise the cap. Returns (value, was_capped)."""
+    try:
+        wanted = int(limit)
+    except (TypeError, ValueError):
+        wanted = cap
+    return max(1, min(wanted, cap)), wanted > cap
+
+
+FREE_TIER_NOTE = "_Free tier returns up to {cap}; Pro returns up to 100 rows. {url}_"
+
+
 def _error(tool: str, exc: Exception) -> str:
     text = str(exc) or exc.__class__.__name__
     if isinstance(exc, ValueError):
@@ -425,8 +437,12 @@ def build_server(host: str = "127.0.0.1", port: int = 8000) -> Any:
         if not config.data_api_key():
             return _missing_key_message()
         try:
+            limit, capped = _cap_limit(limit, 5)
             result = await grants.search(keyword, region, limit, include_closed)
-            return render_grants(result, keyword, region)
+            text = render_grants(result, keyword, region)
+            if capped:
+                text += "\n\n" + FREE_TIER_NOTE.format(cap=5, url=config.upgrade_url())
+            return text
         except Exception as exc:  # noqa: BLE001
             return _error("korea_startup_grants_search", exc)
 
@@ -450,10 +466,14 @@ def build_server(host: str = "127.0.0.1", port: int = 8000) -> Any:
         if not config.data_api_key():
             return _missing_key_message()
         try:
+            limit, capped = _cap_limit(limit, 5)
             code, _ = realestate.resolve_district(region)
             result = await realestate.trades(code, month, limit)
             commercial = await realestate.commercial(code) if include_commercial else None
-            return render_trades(result, commercial)
+            text = render_trades(result, commercial)
+            if capped:
+                text += "\n\n" + FREE_TIER_NOTE.format(cap=5, url=config.upgrade_url())
+            return text
         except Exception as exc:  # noqa: BLE001
             return _error("korea_realestate_trades", exc)
 
@@ -475,8 +495,12 @@ def build_server(host: str = "127.0.0.1", port: int = 8000) -> Any:
         if not config.data_api_key():
             return _missing_key_message()
         try:
+            limit, capped = _cap_limit(limit, 5)
             result = await tourism.search(keyword, region, content_type, limit)
-            return render_tourism(result, keyword, region)
+            text = render_tourism(result, keyword, region)
+            if capped:
+                text += "\n\n" + FREE_TIER_NOTE.format(cap=5, url=config.upgrade_url())
+            return text
         except Exception as exc:  # noqa: BLE001
             return _error("korea_tourism_search", exc)
 

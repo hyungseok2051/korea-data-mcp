@@ -106,3 +106,14 @@ async def test_chart_works_without_any_key_and_others_explain_setup():
     assert "Apple Music Korea" in chart
     assert "data.go.kr API key not configured" in grants_text
     assert "Traceback" not in grants_text
+
+
+@REQUIRES_API_KEY
+async def test_free_tier_limit_is_capped_at_five():
+    """A free caller cannot pull 50 grant rows by passing limit=50."""
+    async with mcp_session() as session:
+        text = await call_text(session, "korea_startup_grants_search", {"limit": 50})
+    save("free_startup_grants_capped", text)
+    assert "Free tier returns up to 5" in text
+    open_items = re.findall(r"^\s*\d+\. \*\*", text, flags=re.M)
+    assert len(open_items) <= 5, text

@@ -34,4 +34,4 @@
 | 2026-10 | 129    | 14.45억       | 1,902만원    |
 | 2026-09 | 92     | 15.65억       | 2,161만원    |
 
-_Source: MOLIT RTMS apartment trades (data.go.kr/15126468). Fetched 2026-12-08 00:27 KST. Pro license verified._
+_Source: MOLIT RTMS apartment trades (data.go.kr/15126468). Fetched 2026-12-08 00:37 KST. Pro license verified._

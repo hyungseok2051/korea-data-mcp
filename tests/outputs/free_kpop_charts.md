@@ -1,5 +1,5 @@
 ## Apple Music Korea — most-played songs
-Chart updated 2026-12-08 00:33 KST · 10 of 10 shown
+Chart updated 2026-12-08 00:40 KST · 10 of 10 shown
 
 | #  | Title                                                                                                                                                                  | Artist         | Genre     | Released   |
 |----|------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------|-----------|------------|
@@ -14,4 +14,4 @@ Chart updated 2026-12-08 00:33 KST · 10 of 10 shown
 | 9  | [백화요란 (Inside Out)](https://music.apple.com/kr/album/%EB%B0%B1%ED%99%94%EC%9A%94%EB%9E%80-inside-out/6828335122?i=6828335411)                                          | 리센느            | K-Pop, 음악 | 2026-11-03 |
 | 10 | [RUDE!](https://music.apple.com/kr/album/rude/1875146814?i=1875146815)                                                                                                 | Hearts2Hearts  | K-Pop, 음악 | 2026-02-20 |
 
-_Source: Apple Music Marketing Tools RSS (kr storefront). Fetched 2026-12-08 00:33 KST._
+_Source: Apple Music Marketing Tools RSS (kr storefront). Fetched 2026-12-08 00:40 KST._

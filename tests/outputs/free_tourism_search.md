@@ -25,4 +25,4 @@ festival · region: 서울
    - Coordinates: 37.5746183219, 126.9783849318
    - TourAPI contentId: 3379755
 
-_Source: Korea Tourism Organization English TourAPI (data.go.kr/15101753). Fetched 2026-12-08 00:33 KST._
+_Source: Korea Tourism Organization English TourAPI (data.go.kr/15101753). Fetched 2026-12-08 00:40 KST._

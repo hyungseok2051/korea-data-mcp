@@ -18,4 +18,4 @@ target: any · region: 서울 · sorted by deadline · scanned 800
 - 1인기업 & 예비·초기창업자 환영! 강동50+센터 공유사무실 입주자 모집(~26.12.8… — https://www.k-startup.go.kr/web/contents/bizpbanc-ongoing.do?schM=view&pbancSn=179936
 - 2026년 2차 해외 온라인 플랫폼 판로지원 사업 참여 소상공인 통합 공고 — https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000128092
 
-_Source: K-Startup + 기업마당 bizinfo. Fetched 2026-12-08 00:27 KST. Pro license verified._
+_Source: K-Startup + 기업마당 bizinfo. Fetched 2026-12-08 00:37 KST. Pro license verified._

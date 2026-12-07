@@ -41,4 +41,4 @@ _Newest first. Full eligibility text is on each announcement link in the free to
 | The Hyooshik Simdo Hotel & Spa Sillim by Aank (더휴… | lodging           | 7 Nambusunhwan-ro 181-gil, Gwanak-gu, Seoul        | 3487822   |
 | Factory of Contemporary Arts in Palbok (팔복예술공장)    | cultural facility | 46 Guretdeul 1-gil, Deokjin-gu, Jeonju-si, Jeonbu… | 3116103   |
 
-_Generated 2026-12-08 00:27 KST from Apple Music RSS + data.go.kr (K-Startup, bizinfo, MOLIT RTMS, SBDC, KTO English). Pro license verified._
+_Generated 2026-12-08 00:37 KST from Apple Music RSS + data.go.kr (K-Startup, bizinfo, MOLIT RTMS, SBDC, KTO English). Pro license verified._

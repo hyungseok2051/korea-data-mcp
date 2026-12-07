@@ -227,3 +227,13 @@ async def test_upgrade_message_mentions_price_and_tools(monkeypatch):
     assert "$15/month" in message
     assert "https://polar.sh/demo/store" in message
     assert "korea_realestate_compare" in message
+
+
+def test_httpx_logging_is_silenced_so_keys_never_reach_logs():
+    """data.go.kr puts the service key in the URL; httpx must not log INFO."""
+    import logging
+
+    import korea_data_mcp.http  # noqa: F401  (import applies the log levels)
+
+    for name in ("httpx", "httpcore", "httpx2"):
+        assert logging.getLogger(name).level >= logging.WARNING

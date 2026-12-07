@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import re
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
@@ -16,6 +17,12 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 import httpx
 
 from . import config
+
+# httpx logs every request URL at INFO level, and a data.go.kr URL carries the
+# service key in its query string. Keep third-party HTTP logs at WARNING so a key
+# can never reach a log file, a client's stderr, or a host's log viewer.
+for _logger_name in ("httpx", "httpcore", "httpx2", "httpx2._client"):
+    logging.getLogger(_logger_name).setLevel(logging.WARNING)
 
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
 _PHONE_RE = re.compile(

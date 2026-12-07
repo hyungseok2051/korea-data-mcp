@@ -14,4 +14,4 @@ Contract month 2026-11 · 113 reported trades · top 5 by price
 - Top industries: 광고 (28), 본사·경영 컨설팅 (19), 여행사·보조 (13), 섬유·의복·신발 소매 (12), 부동산 서비스 (11), 기술 서비스 (9), 교육 지원 (8), 법무관련 (7)
 - Examples: 탠캘리포니아 (이용·미용); 에이스엔지니어링 (기술 서비스); 한양법률사무소 (법무관련)
 
-_Source: MOLIT RTMS apartment trades (data.go.kr/15126468) + SBDC store registry (data.go.kr/15012005). Fetched 2026-12-08 00:33 KST._
+_Source: MOLIT RTMS apartment trades (data.go.kr/15126468) + SBDC store registry (data.go.kr/15012005). Fetched 2026-12-08 00:40 KST._
