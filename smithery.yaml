@@ -1,0 +1,39 @@
+# Smithery configuration — https://smithery.ai/docs/build/project-config
+# Smithery builds the repository with the Dockerfile at the root and starts the
+# server over stdio, injecting the collected config as environment variables.
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    properties:
+      dataGoKrApiKey:
+        type: string
+        description: >-
+          data.go.kr OpenAPI key (free). Required for grants, real estate and
+          tourism tools; the K-Pop chart works without it.
+      polarLicenseKey:
+        type: string
+        description: >-
+          Optional Polar.sh license key for the three Pro tools ($15/month).
+          Leave empty to use the free tier only.
+      polarOrganizationId:
+        type: string
+        description: >-
+          The Polar.sh organization id that owns this store's license keys.
+          Needed for Pro validation to work at all.
+      polarCheckoutUrl:
+        type: string
+        description: Checkout link shown in the upgrade message.
+  commandFunction: |-
+    (config) => ({
+      command: 'python',
+      args: ['-m', 'korea_data_mcp'],
+      env: {
+        PYTHONPATH: '/app/src',
+        MCP_TRANSPORT: 'stdio',
+        DATA_GO_KR_API_KEY: config.dataGoKrApiKey || '',
+        POLAR_LICENSE_KEY: config.polarLicenseKey || '',
+        POLAR_ORGANIZATION_ID: config.polarOrganizationId || '',
+        POLAR_CHECKOUT_URL: config.polarCheckoutUrl || 'https://polar.sh/YOUR-STORE/korea-data-mcp'
+      }
+    })

@@ -1,0 +1,164 @@
+"""HTTP helpers shared by every data source.
+
+All outbound calls go through :func:`get_json` / :func:`get_text` so that
+retries, timeouts, the data.go.kr error envelope and secret scrubbing live in
+one place.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import re
+from typing import Any
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+import httpx
+
+from . import config
+
+_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
+_PHONE_RE = re.compile(
+    r"(?<!\d)(?:\+?82[-\s]?)?0?\d{1,2}[-.\s]?\d{3,4}[-.\s]?\d{4}(?!\d)"
+)
+
+
+class ApiError(RuntimeError):
+    """Upstream refused the request or returned an error envelope."""
+
+
+_client: httpx.AsyncClient | None = None
+
+
+def client() -> httpx.AsyncClient:
+    global _client
+    if _client is None or _client.is_closed:
+        _client = httpx.AsyncClient(
+            timeout=config.HTTP_TIMEOUT_SECONDS,
+            headers={"User-Agent": config.USER_AGENT},
+            follow_redirects=True,
+        )
+    return _client
+
+
+async def aclose() -> None:
+    global _client
+    if _client is not None and not _client.is_closed:
+        await _client.aclose()
+    _client = None
+
+
+def scrub(text: Any) -> str:
+    """Remove anything secret from text before it can reach a tool response.
+
+    data.go.kr echoes the full request URL in some error messages, which would
+    otherwise leak the service key into a chat transcript.
+    """
+    value = str(text or "")
+    key = config.data_api_key()
+    if key:
+        value = value.replace(key, "***")
+    value = re.sub(r"(serviceKey=)[^&\s]+", r"\1***", value)
+    return value
+
+
+def strip_contacts(text: Any) -> str:
+    """Drop e-mail addresses and phone numbers from free-text fields."""
+    value = _EMAIL_RE.sub(" ", str(text or ""))
+    value = _PHONE_RE.sub(" ", value)
+    return re.sub(r"\s+", " ", value).strip(" ,;/·-")
+
+
+def _retryable(status: int) -> bool:
+    return status in {408, 425, 429, 500, 502, 503, 504}
+
+
+async def _request(method: str, url: str, **kwargs: Any) -> httpx.Response:
+    last_error: Exception | None = None
+    for attempt in range(config.HTTP_MAX_ATTEMPTS):
+        try:
+            response = await client().request(method, url, **kwargs)
+            if response.status_code < 400:
+                return response
+            if not _retryable(response.status_code):
+                raise ApiError(
+                    f"{_host(url)} answered HTTP {response.status_code}: "
+                    f"{scrub(response.text[:300])}"
+                )
+            last_error = ApiError(
+                f"{_host(url)} answered HTTP {response.status_code}"
+            )
+        except (httpx.TimeoutException, httpx.TransportError) as exc:
+            last_error = ApiError(f"{_host(url)} could not be reached: {scrub(exc)}")
+        if attempt + 1 < config.HTTP_MAX_ATTEMPTS:
+            await asyncio.sleep(0.6 * (2**attempt))
+    raise last_error or ApiError(f"{_host(url)} request failed")
+
+
+def _host(url: str) -> str:
+    return urlsplit(url).netloc or url
+
+
+def _portal_error(payload: Any) -> str | None:
+    """Detect data.go.kr's error envelopes."""
+    if not isinstance(payload, dict):
+        return None
+    header = (payload.get("OpenAPI_ServiceResponse") or {}).get("cmmMsgHeader")
+    if isinstance(header, dict):
+        code = str(header.get("returnReasonCode") or "")
+        message = header.get("errMsg") or header.get("returnAuthMsg") or "unknown error"
+        return f"{message} (code {code})"
+    response = payload.get("response")
+    if isinstance(response, dict):
+        head = response.get("header") or {}
+        code = str(head.get("resultCode") or "")
+        if code and code not in {"00", "000", "0000"}:
+            return f"{head.get('resultMsg') or 'unknown error'} (code {code})"
+    head = payload.get("header")
+    if isinstance(head, dict) and "resultCode" in head:
+        code = str(head.get("resultCode") or "")
+        if code and code not in {"00", "000", "0000"}:
+            return f"{head.get('resultMsg') or 'unknown error'} (code {code})"
+    return None
+
+
+async def get_text(url: str, params: dict[str, Any] | None = None) -> str:
+    response = await _request("GET", url, params=params)
+    return response.text
+
+
+async def get_json(url: str, params: dict[str, Any] | None = None) -> Any:
+    response = await _request("GET", url, params=params)
+    try:
+        payload = response.json()
+    except ValueError as exc:
+        raise ApiError(f"{_host(url)} returned a non-JSON body") from exc
+    error = _portal_error(payload)
+    if error:
+        raise ApiError(f"{_host(url)}: {scrub(error)}")
+    return payload
+
+
+async def post_json(
+    url: str,
+    body: dict[str, Any],
+    headers: dict[str, str] | None = None,
+) -> tuple[int, Any]:
+    """POST once (no retry) and return ``(status, payload)``.
+
+    Used for license validation where the HTTP status itself is the answer and a
+    retry would burn the caller's activation quota.
+    """
+    response = await client().post(url, json=body, headers=headers or {})
+    try:
+        payload = response.json()
+    except ValueError:
+        payload = {"detail": scrub(response.text[:300])}
+    return response.status_code, payload
+
+
+def mask_url(url: str) -> str:
+    """Log-safe URL with query values replaced (defence in depth)."""
+    parts = urlsplit(url)
+    pairs = [(k, "***" if k.lower() in {"servicekey", "key"} else v) for k, v in parse_qsl(parts.query)]
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(pairs), ""))

@@ -1,0 +1,5 @@
+# Runtime dependencies (pin mcp < 3: FastMCP was renamed MCPServer in mcp 2.x,
+# and this server imports whichever class the installed SDK provides).
+mcp>=1.2,<3
+httpx>=0.27
+python-dotenv>=1.0

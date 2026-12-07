@@ -1,0 +1,18 @@
+# Render blueprint — New → Blueprint → pick this repo.
+services:
+  - type: web
+    name: korea-data-mcp
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /mcp
+    envVars:
+      - key: MCP_TRANSPORT
+        value: http
+      - key: DATA_GO_KR_API_KEY
+        sync: false
+      - key: POLAR_ORGANIZATION_ID
+        sync: false
+      - key: POLAR_CHECKOUT_URL
+        value: https://polar.sh/YOUR-STORE/korea-data-mcp
