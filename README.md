@@ -34,7 +34,7 @@ korea_realestate_compare     district vs district price comparison
 ### 1. Run locally (stdio)
 
 ```bash
-git clone https://github.com/YOUR-GITHUB/korea-data-mcp.git
+git clone https://github.com/hyungseok2051/korea-data-mcp.git
 cd korea-data-mcp
 
 python3 -m venv .venv && source .venv/bin/activate

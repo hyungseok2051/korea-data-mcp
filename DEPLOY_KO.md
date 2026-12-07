@@ -26,7 +26,7 @@ Pickle 앱에서 GitHub를 다시 연결한 뒤 알려주시면 제가 푸시까
 
 ```bash
 cd /workspace/work/korea-data-mcp
-git remote add origin https://github.com/<본인계정>/korea-data-mcp.git
+git remote add origin https://github.com/hyungseok2051/korea-data-mcp.git
 git branch -M main
 git push -u origin main
 ```
@@ -70,7 +70,6 @@ curl -s https://<배포주소>/mcp -H 'Accept: application/json' -H 'Content-Typ
 
 - `POLAR_CHECKOUT_URL`이 `https://polar.sh/YOUR-STORE/korea-data-mcp` 그대로면
   업그레이드 안내에 그 주소가 나옵니다. 상품 만든 뒤 실제 링크로 바꿔 주세요.
-- README의 `YOUR-GITHUB`도 본인 계정으로 바꾸면 좋습니다.
 
 ## 참고: 운영 시 주의
 

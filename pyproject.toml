@@ -29,7 +29,7 @@ dev = ["pytest>=8", "pytest-asyncio>=0.24"]
 korea-data-mcp = "korea_data_mcp.server:main"
 
 [project.urls]
-Homepage = "https://github.com/YOUR-GITHUB/korea-data-mcp"
+Homepage = "https://github.com/hyungseok2051/korea-data-mcp"
 
 [tool.setuptools]
 package-dir = { "" = "src" }
