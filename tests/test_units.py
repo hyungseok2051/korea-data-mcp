@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
+import time
+
+import httpx
 import pytest
 
-from korea_data_mcp import config, licensing
+from korea_data_mcp import config, http, licensing
+from korea_data_mcp.cache import TTLCache
 from korea_data_mcp.formatting import eok, one_line
 from korea_data_mcp.http import scrub
 from korea_data_mcp.sources import grants, realestate, tourism
@@ -237,3 +242,101 @@ def test_httpx_logging_is_silenced_so_keys_never_reach_logs():
 
     for name in ("httpx", "httpcore", "httpx2"):
         assert logging.getLogger(name).level >= logging.WARNING
+
+
+# --------------------------------------------------------------------------- #
+# Upstream deadline + cache single-flight (the 150s IDLE_TIMEOUT regression)
+# --------------------------------------------------------------------------- #
+def test_timeout_and_budget_never_approach_the_host_idle_timeout():
+    """One tool call must answer well inside MCPize's 150s idle timeout."""
+    per_request_worst = config.HTTP_TIMEOUT_SECONDS * config.HTTP_MAX_ATTEMPTS
+    assert config.HTTP_MAX_ATTEMPTS == 2
+    assert per_request_worst < config.UPSTREAM_BUDGET_SECONDS
+    assert config.UPSTREAM_BUDGET_SECONDS < 150
+    assert config.BULK_UPSTREAM_BUDGET_SECONDS < 150
+
+
+class _TimeoutClient:
+    is_closed = False
+
+    async def request(self, *args, **kwargs):
+        raise httpx.ReadTimeout("read timed out", request=None)
+
+
+@pytest.mark.asyncio
+async def test_upstream_timeout_becomes_a_clean_error(monkeypatch):
+    monkeypatch.setattr(http, "client", lambda: _TimeoutClient())
+    with pytest.raises(http.UpstreamTimeout) as excinfo:
+        await http.get_json(
+            "https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev"
+        )
+    message = str(excinfo.value)
+    assert "did not answer within" in message
+    assert "apis.data.go.kr" in message
+
+
+@pytest.mark.asyncio
+async def test_request_is_never_sent_once_the_budget_is_spent(monkeypatch):
+    """A chain of slow calls cannot add up to a hang."""
+
+    def no_request():
+        raise AssertionError("an upstream request was sent with no budget left")
+
+    monkeypatch.setattr(http, "client", no_request)
+    async with http.time_budget(0.01):
+        await asyncio.sleep(0.05)
+        assert http.time_left() is not None and http.time_left() < 1.0
+        with pytest.raises(http.UpstreamTimeout):
+            await http.get_json("https://apis.data.go.kr/x")
+
+
+@pytest.mark.asyncio
+async def test_cache_shares_one_fetch_between_concurrent_callers():
+    cache = TTLCache()
+    calls: list[int] = []
+
+    async def factory():
+        calls.append(1)
+        await asyncio.sleep(0.05)
+        return "value"
+
+    first = asyncio.create_task(cache.get_or_set("k", 60, factory))
+    second = asyncio.create_task(cache.get_or_set("k", 60, factory))
+    assert await asyncio.gather(first, second) == ["value", "value"]
+    assert len(calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_caller_is_not_parked_behind_a_stalled_refresh():
+    """The old per-key lock waited forever; a caller now gets an answer."""
+    cache = TTLCache()
+    release = asyncio.Event()
+
+    async def stalled():
+        await release.wait()
+        return "late"
+
+    owner = asyncio.create_task(cache.get_or_set("k", 60, stalled))
+    await asyncio.sleep(0)
+    started = time.monotonic()
+    with pytest.raises(http.ApiError):
+        await cache.get_or_set("k", 60, stalled, wait_timeout=0.05)
+    assert time.monotonic() - started < 1.0
+
+    release.set()
+    assert await owner == "late"
+    assert cache.get("k") == "late"
+
+
+@pytest.mark.asyncio
+async def test_cache_leaves_no_inflight_entry_after_a_failure():
+    cache = TTLCache()
+
+    async def boom():
+        raise http.ApiError("upstream down")
+
+    with pytest.raises(http.ApiError):
+        await cache.get_or_set("k", 60, boom)
+    await asyncio.sleep(0)
+    assert cache._inflight == {}
+    assert cache.get("k") is None
