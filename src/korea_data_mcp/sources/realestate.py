@@ -20,7 +20,7 @@ from typing import Any
 
 from .. import config
 from ..cache import data_cache
-from ..http import ApiError, get_json, get_text
+from ..http import ApiError, UpstreamTimeout, get_json, get_text, time_left
 from ..regions import SIGUNGU, sigungu_name
 
 _AMOUNT_RE = re.compile(r"[^\d]")
@@ -146,9 +146,16 @@ def _shift_month(months_back: int) -> str:
 
 async def latest_month(code: str) -> str:
     """Newest contract month with reported trades (data lags ~1-2 months)."""
+    key = f"re:month:{code}"
+    cached = data_cache.get(key)
+    if cached:
+        return cached
 
-    async def find() -> str:
+    async def find() -> str | None:
         for back in range(1, 9):
+            left = time_left()
+            if left is not None and left < 3.0:  # keep time for the real fetch
+                return None
             candidate = _shift_month(back)
             try:
                 text = await get_text(
@@ -161,14 +168,18 @@ async def latest_month(code: str) -> str:
                         "numOfRows": 1,
                     },
                 )
+            except UpstreamTimeout:
+                return None  # portal is not answering; do not guess or cache
             except ApiError:
                 continue
             _, total = parse_apt_xml(text)
             if total:
                 return candidate
-        return _shift_month(1)
+        return None
 
-    return await data_cache.get_or_set(f"re:month:{code}", config.CACHE_TTL["realestate"], find)
+    # Only a month confirmed by the feed is cached; a guess is not stored.
+    found = await data_cache.get_or_set(key, config.CACHE_TTL["realestate"], find)
+    return found or _shift_month(1)
 
 
 async def trades(code: str, month: str | None = None, limit: int = 5) -> dict[str, Any]:
