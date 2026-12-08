@@ -259,13 +259,18 @@ def test_timeout_and_budget_never_approach_the_host_idle_timeout():
 class _TimeoutClient:
     is_closed = False
 
+    def __init__(self) -> None:
+        self.calls = 0
+
     async def request(self, *args, **kwargs):
+        self.calls += 1
         raise httpx.ReadTimeout("read timed out", request=None)
 
 
 @pytest.mark.asyncio
 async def test_upstream_timeout_becomes_a_clean_error(monkeypatch):
-    monkeypatch.setattr(http, "client", lambda: _TimeoutClient())
+    client = _TimeoutClient()
+    monkeypatch.setattr(http, "client", lambda: client)
     with pytest.raises(http.UpstreamTimeout) as excinfo:
         await http.get_json(
             "https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev"
@@ -273,6 +278,7 @@ async def test_upstream_timeout_becomes_a_clean_error(monkeypatch):
     message = str(excinfo.value)
     assert "did not answer within" in message
     assert "apis.data.go.kr" in message
+    assert 1 <= client.calls <= config.HTTP_MAX_ATTEMPTS
 
 
 @pytest.mark.asyncio
