@@ -435,7 +435,7 @@ def build_server(host: str = "127.0.0.1", port: int = 8000) -> Any:
     async def korea_startup_grants_search(
         keyword: str = "", region: str = "", limit: int = 5, include_closed: bool = False
     ) -> str:
-        if not config.data_api_key():
+        if not config.portal_available():
             return _missing_key_message()
         try:
             async with time_budget():
@@ -465,7 +465,7 @@ def build_server(host: str = "127.0.0.1", port: int = 8000) -> Any:
         limit: int = 5,
         include_commercial: bool = False,
     ) -> str:
-        if not config.data_api_key():
+        if not config.portal_available():
             return _missing_key_message()
         try:
             async with time_budget():
@@ -495,7 +495,7 @@ def build_server(host: str = "127.0.0.1", port: int = 8000) -> Any:
     async def korea_tourism_search(
         keyword: str = "", region: str = "", content_type: str = "all", limit: int = 5
     ) -> str:
-        if not config.data_api_key():
+        if not config.portal_available():
             return _missing_key_message()
         try:
             async with time_budget():
@@ -532,7 +532,7 @@ def build_server(host: str = "127.0.0.1", port: int = 8000) -> Any:
         state = await licensing.verify(license_key)
         if not state.licensed:
             return licensing.upgrade_message("korea_data_bulk_export", state)
-        if not config.data_api_key():
+        if not config.portal_available():
             return _missing_key_message()
         try:
             async with time_budget(config.BULK_UPSTREAM_BUDGET_SECONDS):
@@ -658,7 +658,7 @@ def build_server(host: str = "127.0.0.1", port: int = 8000) -> Any:
         state = await licensing.verify(license_key)
         if not state.licensed:
             return licensing.upgrade_message("korea_startup_grants_match", state)
-        if not config.data_api_key():
+        if not config.portal_available():
             return _missing_key_message()
         try:
             async with time_budget():
@@ -683,7 +683,7 @@ def build_server(host: str = "127.0.0.1", port: int = 8000) -> Any:
         state = await licensing.verify(license_key)
         if not state.licensed:
             return licensing.upgrade_message("korea_realestate_compare", state)
-        if not config.data_api_key():
+        if not config.portal_available():
             return _missing_key_message()
         try:
             async with time_budget():

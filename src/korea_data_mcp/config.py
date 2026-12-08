@@ -48,11 +48,57 @@ USER_AGENT = f"korea-data-mcp/{SERVER_VERSION}"
 # idle timeout without ever answering. One attempt plus one retry (a timed-out
 # request costs 10s, not 30s), and every tool call carries a hard deadline, so
 # a slow portal still gets a clean error inside a client's own timeout.
+#
+# When this server reaches the portal through the Singapore relay
+# (DATA_GO_KR_PROXY_URL + MCP_RELAY_SECRET), each attempt gets 15s instead of
+# 10s because the relay host may be asleep and take a few seconds to wake.
 HTTP_TIMEOUT_SECONDS = 10.0
+RELAY_HTTP_TIMEOUT_SECONDS = 15.0
 HTTP_MAX_ATTEMPTS = 2
 UPSTREAM_BUDGET_SECONDS = 45.0  # one free/Pro tool call
+RELAY_UPSTREAM_BUDGET_SECONDS = 55.0  # same call, through the relay
 BULK_UPSTREAM_BUDGET_SECONDS = 75.0  # korea_data_bulk_export walks four feeds
 CACHE_WAIT_TIMEOUT_SECONDS = 20.0  # waiting on another request's refresh
+
+
+# --------------------------------------------------------------------------- #
+# data.go.kr relay
+#
+# MCPize runs on US Cloud Run, where apis.data.go.kr's TCP is blocked. The
+# operator's Singapore service (korea-public-data-api.onrender.com) reaches the
+# portal, so portal calls can be forwarded there instead. The relay is used
+# only when MCP_RELAY_SECRET is set; without it the server calls the portal
+# directly, exactly as before.
+# --------------------------------------------------------------------------- #
+DEFAULT_RELAY_URL = "https://korea-public-data-api.onrender.com/internal/data-go-kr"
+def data_go_kr_proxy_url() -> str:
+    """Base URL of the relay.
+
+    Defaults to the operator's Singapore relay, so a host that can only hold
+    one secret (MCPize Free) needs nothing but MCP_RELAY_SECRET. Set
+    DATA_GO_KR_PROXY_URL to point at another relay instead.
+    """
+    return (_env("DATA_GO_KR_PROXY_URL") or DEFAULT_RELAY_URL).rstrip("/")
+
+
+def mcp_relay_secret() -> str:
+    """Shared secret sent to the relay as X-MCP-Relay-Secret."""
+    return _env("MCP_RELAY_SECRET")
+
+
+def relay_enabled() -> bool:
+    """True when portal traffic should go through the relay."""
+    return bool(data_go_kr_proxy_url() and mcp_relay_secret())
+
+
+def http_timeout() -> float:
+    """Per-attempt upstream timeout (seconds)."""
+    return RELAY_HTTP_TIMEOUT_SECONDS if relay_enabled() else HTTP_TIMEOUT_SECONDS
+
+
+def upstream_budget() -> float:
+    """Total upstream time one tool call may spend (seconds)."""
+    return RELAY_UPSTREAM_BUDGET_SECONDS if relay_enabled() else UPSTREAM_BUDGET_SECONDS
 
 
 # --------------------------------------------------------------------------- #
@@ -61,6 +107,10 @@ CACHE_WAIT_TIMEOUT_SECONDS = 20.0  # waiting on another request's refresh
 def data_api_key() -> str:
     """data.go.kr OpenAPI key (free sign-up, one key covers every dataset)."""
     return _env("DATA_GO_KR_API_KEY")
+
+def portal_available() -> bool:
+    """True when portal data can be read — by direct key or through the relay."""
+    return bool(data_api_key() or relay_enabled())
 
 
 # Apple Music Marketing Tools RSS — public, no key required.

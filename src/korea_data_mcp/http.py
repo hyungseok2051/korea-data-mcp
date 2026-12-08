@@ -51,7 +51,7 @@ _deadline: contextvars.ContextVar[float | None] = contextvars.ContextVar(
 @asynccontextmanager
 async def time_budget(seconds: float | None = None) -> AsyncIterator[None]:
     """Cap the total upstream time this task (and its children) may spend."""
-    span = config.UPSTREAM_BUDGET_SECONDS if seconds is None else seconds
+    span = config.upstream_budget() if seconds is None else seconds
     token = _deadline.set(time.monotonic() + max(0.0, float(span)))
     try:
         yield
@@ -72,7 +72,7 @@ def client() -> httpx.AsyncClient:
     global _client
     if _client is None or _client.is_closed:
         _client = httpx.AsyncClient(
-            timeout=config.HTTP_TIMEOUT_SECONDS,
+            timeout=config.http_timeout(),
             headers={"User-Agent": config.USER_AGENT},
             follow_redirects=True,
         )
@@ -111,41 +111,91 @@ def _retryable(status: int) -> bool:
     return status in {408, 425, 429, 500, 502, 503, 504}
 
 
+# --------------------------------------------------------------------------- #
+# data.go.kr relay
+#
+# This host may sit where the portal's TCP is blocked (MCPize on US Cloud Run).
+# When the operator sets DATA_GO_KR_PROXY_URL and MCP_RELAY_SECRET, every call
+# to apis.data.go.kr is sent to the relay instead — same path and query, plus
+# the shared secret — and the relay adds the portal service key. Calls to any
+# other host (Apple's chart RSS, Polar's licence API) are never rewritten.
+# --------------------------------------------------------------------------- #
+_PORTAL_HOSTS = {"apis.data.go.kr", "www.data.go.kr"}
+
+
+def portal_route(url: str) -> tuple[str, dict[str, str]] | None:
+    """Return ``(relay_url, headers)`` for a portal URL, or None."""
+    base = config.data_go_kr_proxy_url()
+    secret = config.mcp_relay_secret()
+    if not base or not secret:
+        return None
+    parts = urlsplit(url)
+    if parts.netloc.lower() not in _PORTAL_HOSTS:
+        return None
+    path = parts.path.lstrip("/")
+    if not path:
+        return None
+    return f"{base}/{path}", {"X-MCP-Relay-Secret": secret}
+
+
+def _without_empty_key(params: Any) -> Any:
+    """Drop an empty serviceKey so the relay can inject the operator's own."""
+    if not isinstance(params, dict):
+        return params
+    cleaned = {
+        name: value
+        for name, value in params.items()
+        if not (str(name).lower() == "servicekey" and not str(value or "").strip())
+    }
+    return cleaned
+
+
 async def _request(method: str, url: str, **kwargs: Any) -> httpx.Response:
+    target = url
+    headers = dict(kwargs.pop("headers", None) or {})
+    route = portal_route(url)
+    if route is not None:
+        target, relay_headers = route
+        headers.update(relay_headers)
+        if "params" in kwargs:
+            kwargs["params"] = _without_empty_key(kwargs["params"])
+    if headers:
+        kwargs["headers"] = headers
+
     last_error: Exception | None = None
     for attempt in range(config.HTTP_MAX_ATTEMPTS):
         # Never start a request the tool call has no time left to finish.
         left = time_left()
-        timeout = config.HTTP_TIMEOUT_SECONDS
+        timeout = config.http_timeout()
         if left is not None:
             if left <= 1.0:
                 raise UpstreamTimeout(
-                    f"{_host(url)} did not answer in time (public-data portal slow "
+                    f"{_host(target)} did not answer in time (public-data portal slow "
                     "or unreachable from this host)"
                 )
             timeout = min(timeout, max(1.0, left))
         try:
-            response = await client().request(method, url, timeout=timeout, **kwargs)
+            response = await client().request(method, target, timeout=timeout, **kwargs)
             if response.status_code < 400:
                 return response
             if not _retryable(response.status_code):
                 raise ApiError(
-                    f"{_host(url)} answered HTTP {response.status_code}: "
+                    f"{_host(target)} answered HTTP {response.status_code}: "
                     f"{scrub(response.text[:300])}"
                 )
             last_error = ApiError(
-                f"{_host(url)} answered HTTP {response.status_code}"
+                f"{_host(target)} answered HTTP {response.status_code}"
             )
         except httpx.TimeoutException:
             last_error = UpstreamTimeout(
-                f"{_host(url)} did not answer within {timeout:.0f}s (public-data "
+                f"{_host(target)} did not answer within {timeout:.0f}s (public-data "
                 "portal slow or unreachable from this host)"
             )
         except httpx.TransportError as exc:
-            last_error = ApiError(f"{_host(url)} could not be reached: {scrub(exc)}")
+            last_error = ApiError(f"{_host(target)} could not be reached: {scrub(exc)}")
         if attempt + 1 < config.HTTP_MAX_ATTEMPTS and (time_left() or timeout) > 1.0:
             await asyncio.sleep(0.6 * (2**attempt))
-    raise last_error or ApiError(f"{_host(url)} request failed")
+    raise last_error or ApiError(f"{_host(target)} request failed")
 
 
 def _host(url: str) -> str:
