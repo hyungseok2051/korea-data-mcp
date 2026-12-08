@@ -45,13 +45,13 @@ USER_AGENT = f"korea-data-mcp/{SERVER_VERSION}"
 # Upstream budget. data.go.kr answers in well under a second from Korea, but a
 # cold connection from a US host can stall; the old 30s x 3 retries let one
 # unreachable call run 90s+ and multi-request tools blow past the host's 150s
-# idle timeout without ever answering. One attempt plus one retry, and every
-# tool call carries a hard deadline, so a slow portal still gets a clean error
-# instead of a hung request.
+# idle timeout without ever answering. One attempt plus one retry (a timed-out
+# request costs 10s, not 30s), and every tool call carries a hard deadline, so
+# a slow portal still gets a clean error inside a client's own timeout.
 HTTP_TIMEOUT_SECONDS = 10.0
 HTTP_MAX_ATTEMPTS = 2
-UPSTREAM_BUDGET_SECONDS = 60.0  # one free/Pro tool call
-BULK_UPSTREAM_BUDGET_SECONDS = 90.0  # korea_data_bulk_export walks four feeds
+UPSTREAM_BUDGET_SECONDS = 45.0  # one free/Pro tool call
+BULK_UPSTREAM_BUDGET_SECONDS = 75.0  # korea_data_bulk_export walks four feeds
 CACHE_WAIT_TIMEOUT_SECONDS = 20.0  # waiting on another request's refresh
 
 
