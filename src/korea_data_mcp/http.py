@@ -8,10 +8,13 @@ one place.
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import json
 import logging
 import re
-from typing import Any
+import time
+from contextlib import asynccontextmanager
+from typing import Any, AsyncIterator
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import httpx
@@ -32,6 +35,34 @@ _PHONE_RE = re.compile(
 
 class ApiError(RuntimeError):
     """Upstream refused the request or returned an error envelope."""
+
+
+class UpstreamTimeout(ApiError):
+    """Upstream did not answer inside the time a tool call may spend."""
+
+
+# A tool call sets one hard deadline; every outbound request is capped by the
+# time that is left of it, so a chain of slow calls cannot add up to a hang.
+_deadline: contextvars.ContextVar[float | None] = contextvars.ContextVar(
+    "korea_data_upstream_deadline", default=None
+)
+
+
+@asynccontextmanager
+async def time_budget(seconds: float | None = None) -> AsyncIterator[None]:
+    """Cap the total upstream time this task (and its children) may spend."""
+    span = config.UPSTREAM_BUDGET_SECONDS if seconds is None else seconds
+    token = _deadline.set(time.monotonic() + max(0.0, float(span)))
+    try:
+        yield
+    finally:
+        _deadline.reset(token)
+
+
+def time_left() -> float | None:
+    """Seconds left in the current tool call's upstream budget (None = open)."""
+    end = _deadline.get()
+    return None if end is None else end - time.monotonic()
 
 
 _client: httpx.AsyncClient | None = None
@@ -83,8 +114,18 @@ def _retryable(status: int) -> bool:
 async def _request(method: str, url: str, **kwargs: Any) -> httpx.Response:
     last_error: Exception | None = None
     for attempt in range(config.HTTP_MAX_ATTEMPTS):
+        # Never start a request the tool call has no time left to finish.
+        left = time_left()
+        timeout = config.HTTP_TIMEOUT_SECONDS
+        if left is not None:
+            if left <= 1.0:
+                raise UpstreamTimeout(
+                    f"{_host(url)} did not answer in time (public-data portal slow "
+                    "or unreachable from this host)"
+                )
+            timeout = min(timeout, max(1.0, left))
         try:
-            response = await client().request(method, url, **kwargs)
+            response = await client().request(method, url, timeout=timeout, **kwargs)
             if response.status_code < 400:
                 return response
             if not _retryable(response.status_code):
@@ -95,9 +136,14 @@ async def _request(method: str, url: str, **kwargs: Any) -> httpx.Response:
             last_error = ApiError(
                 f"{_host(url)} answered HTTP {response.status_code}"
             )
-        except (httpx.TimeoutException, httpx.TransportError) as exc:
+        except httpx.TimeoutException:
+            last_error = UpstreamTimeout(
+                f"{_host(url)} did not answer within {timeout:.0f}s (public-data "
+                "portal slow or unreachable from this host)"
+            )
+        except httpx.TransportError as exc:
             last_error = ApiError(f"{_host(url)} could not be reached: {scrub(exc)}")
-        if attempt + 1 < config.HTTP_MAX_ATTEMPTS:
+        if attempt + 1 < config.HTTP_MAX_ATTEMPTS and (time_left() or timeout) > 1.0:
             await asyncio.sleep(0.6 * (2**attempt))
     raise last_error or ApiError(f"{_host(url)} request failed")
 

@@ -23,7 +23,7 @@ except Exception:  # mcp >= 2 renamed FastMCP to MCPServer
 
 from . import __version__, config, licensing
 from .formatting import bullets, eok, header, krw, one_line, table, timestamp
-from .http import ApiError, aclose
+from .http import ApiError, aclose, time_budget
 from .sources import apple_music, grants, realestate, tourism
 
 INSTRUCTIONS = """\
@@ -415,8 +415,9 @@ def build_server(host: str = "127.0.0.1", port: int = 8000) -> Any:
         limit: int = 10, chart: str = "songs", kpop_only: bool = False
     ) -> str:
         try:
-            result = await apple_music.fetch_chart(chart, limit, kpop_only)
-            return render_charts(result, "korea_kpop_top_charts")
+            async with time_budget():
+                result = await apple_music.fetch_chart(chart, limit, kpop_only)
+                return render_charts(result, "korea_kpop_top_charts")
         except Exception as exc:  # noqa: BLE001 - a tool must answer, not crash
             return _error("korea_kpop_top_charts", exc)
 
@@ -437,9 +438,10 @@ def build_server(host: str = "127.0.0.1", port: int = 8000) -> Any:
         if not config.data_api_key():
             return _missing_key_message()
         try:
-            limit, capped = _cap_limit(limit, 5)
-            result = await grants.search(keyword, region, limit, include_closed)
-            text = render_grants(result, keyword, region)
+            async with time_budget():
+                limit, capped = _cap_limit(limit, 5)
+                result = await grants.search(keyword, region, limit, include_closed)
+                text = render_grants(result, keyword, region)
             if capped:
                 text += "\n\n" + FREE_TIER_NOTE.format(cap=5, url=config.upgrade_url())
             return text
@@ -466,11 +468,12 @@ def build_server(host: str = "127.0.0.1", port: int = 8000) -> Any:
         if not config.data_api_key():
             return _missing_key_message()
         try:
-            limit, capped = _cap_limit(limit, 5)
-            code, _ = realestate.resolve_district(region)
-            result = await realestate.trades(code, month, limit)
-            commercial = await realestate.commercial(code) if include_commercial else None
-            text = render_trades(result, commercial)
+            async with time_budget():
+                limit, capped = _cap_limit(limit, 5)
+                code, _ = realestate.resolve_district(region)
+                result = await realestate.trades(code, month, limit)
+                commercial = await realestate.commercial(code) if include_commercial else None
+                text = render_trades(result, commercial)
             if capped:
                 text += "\n\n" + FREE_TIER_NOTE.format(cap=5, url=config.upgrade_url())
             return text
@@ -495,9 +498,10 @@ def build_server(host: str = "127.0.0.1", port: int = 8000) -> Any:
         if not config.data_api_key():
             return _missing_key_message()
         try:
-            limit, capped = _cap_limit(limit, 5)
-            result = await tourism.search(keyword, region, content_type, limit)
-            text = render_tourism(result, keyword, region)
+            async with time_budget():
+                limit, capped = _cap_limit(limit, 5)
+                result = await tourism.search(keyword, region, content_type, limit)
+                text = render_tourism(result, keyword, region)
             if capped:
                 text += "\n\n" + FREE_TIER_NOTE.format(cap=5, url=config.upgrade_url())
             return text
@@ -531,7 +535,8 @@ def build_server(host: str = "127.0.0.1", port: int = 8000) -> Any:
         if not config.data_api_key():
             return _missing_key_message()
         try:
-            limit = max(1, min(int(limit), 100))
+            async with time_budget(config.BULK_UPSTREAM_BUDGET_SECONDS):
+                limit = max(1, min(int(limit), 100))
             wanted = [str(d).strip().lower() for d in (domains or [])] or [
                 "charts",
                 "grants",
@@ -656,8 +661,9 @@ def build_server(host: str = "127.0.0.1", port: int = 8000) -> Any:
         if not config.data_api_key():
             return _missing_key_message()
         try:
-            result = await grants.match(target, region, keywords, only_open, limit)
-            return render_match(result, target, region)
+            async with time_budget():
+                result = await grants.match(target, region, keywords, only_open, limit)
+                return render_match(result, target, region)
         except Exception as exc:  # noqa: BLE001
             return _error("korea_startup_grants_match", exc)
 
@@ -680,8 +686,9 @@ def build_server(host: str = "127.0.0.1", port: int = 8000) -> Any:
         if not config.data_api_key():
             return _missing_key_message()
         try:
-            result = await realestate.compare(districts or ["강남구"], months)
-            return render_compare(result)
+            async with time_budget():
+                result = await realestate.compare(districts or ["강남구"], months)
+                return render_compare(result)
         except Exception as exc:  # noqa: BLE001
             return _error("korea_realestate_compare", exc)
 
