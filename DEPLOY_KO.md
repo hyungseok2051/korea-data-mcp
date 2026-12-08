@@ -78,3 +78,40 @@ curl -s https://<배포주소>/mcp -H 'Accept: application/json' -H 'Content-Typ
 - 서버는 읽기 전용이며 주민등록·개인정보 데이터는 다루지 않습니다.
 - Pro 라이선스 검증은 10분 캐시라서, 사용자가 구독을 취소해도 최대 10분간은
   통과할 수 있습니다(일반적인 트레이드오프).
+
+---
+
+## 2026-12-08 09:20 — Smithery 종료 확인, MCPize 무료 배포 완료
+
+**Smithery는 더 이상 새 서버를 받지 않습니다.** 2026-10-31에 계정·API 키·CLI·
+프록시(server.smithery.ai)를 종료했고, smithery.ai는 Arcade가 운영하는 검증된
+서버 큐레이션 디렉터리만 남았습니다(제출 경로 없음). 근거:
+https://www.smithery.ai/future
+
+### 배포된 것 (MCPize 무료 플랜)
+
+| 항목 | 값 |
+| --- | --- |
+| MCP 엔드포인트 | https://korea-data-mcp.mcpize.run |
+| 마켓플레이스 페이지 | https://mcpize.com/mcp/korea-data-mcp |
+| Playground | https://mcpize.com/mcp/korea-data-mcp/playground |
+| 레지스트리 | https://korea-data-mcp.mcpize.run/api/v1/tools/<tool> (Bearer: MCPize API 키) |
+| 리전/런타임 | US (Oregon), Docker 빌드, 7개 도구 자동 인식 |
+| 공개 상태 | active · marketplace 전체 공개 |
+
+검증(2026-12-08 09:17 KST):
+- `korea_kpop_top_charts` 실데이터 응답 (1위 아일릿 「체포하겠어」)
+- `korea_data_bulk_export` Pro 게이팅 문구 정상
+
+### 남은 문제 (원인: GitHub 푸시 불가 403)
+
+1. `DATA_GO_KR_API_KEY`가 컨테이너에 전달되지 않아 공고/실거래/관광 3개 무료
+   도구가 "키 없음" 안내만 반환. MCPize 무료 플랜은 서비스 변수 1개만 허용하고,
+   저장소의 `mcpize.yaml`에 `secrets:` 선언이 없어 주입이 안 되는 것으로 보임
+   (대시보드의 Redeploy 버튼은 오류로 동작하지 않음).
+2. `POLAR_ORGANIZATION_ID` / `POLAR_CHECKOUT_URL`이 없어 Pro 검증 불가 +
+   업그레이드 링크가 `https://polar.sh/YOUR-STORE/korea-data-mcp` 자리표시자로 노출.
+
+두 문제 모두 로컬 커밋 `237cb48`(Dockerfile ENV 기본값 + mcpize.yaml container/
+secrets 선언 + 테스트 수정)을 GitHub main에 푸시하면 해결됩니다. 현재 푸시는
+`403 Permission denied`로 막혀 있습니다(Pickle GitHub 코드 쓰기 권한 꺼짐).

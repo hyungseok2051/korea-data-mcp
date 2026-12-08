@@ -13,6 +13,8 @@ services:
       - key: DATA_GO_KR_API_KEY
         sync: false
       - key: POLAR_ORGANIZATION_ID
-        sync: false
+        value: 27647f2b-ce01-49c8-b22c-faf1d0865840
+      - key: POLAR_BENEFIT_ID
+        value: 017169a8-1c69-40c5-88f1-a8eb3d1c5785
       - key: POLAR_CHECKOUT_URL
-        value: https://polar.sh/YOUR-STORE/korea-data-mcp
+        value: https://buy.polar.sh/polar_cl_8bUztRZ4qehVnn4MhW7NiFTNXdsD9C7btllrn1ADUpc

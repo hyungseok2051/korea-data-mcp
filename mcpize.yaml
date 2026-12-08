@@ -1,19 +1,24 @@
 # MCPize deployment manifest — https://mcpize.com
-# Deploy: `mcpize deploy` from this directory (or connect the GitHub repo).
+# Deploy: `mcpize deploy` from this directory (uploads the local source), or
+# connect the GitHub repo in the dashboard for push-to-deploy.
+# Manifest reference: https://mcpize.com/case/mcpize-yaml
 version: 1
 name: korea-data-mcp
-runtime: python
+runtime: container
 description: >-
   Korean public data for AI agents: Apple Music Korea charts, K-Startup and
-  기업마당 grant announcements, apartment sale prices with commercial mix, and
-  official English tourism data. Pro tools add bulk export and comparisons.
-
+  기업마당 grant announcements, apartment sale prices with the local commercial
+  mix, and official English tourism data. Pro tools add bulk export and
+  comparisons.
+build:
+  dockerfile: Dockerfile
 startCommand:
   type: http
   command: python -m korea_data_mcp
-
-# Set these in the MCPize dashboard (Secrets), not here:
-#   DATA_GO_KR_API_KEY       free data.go.kr key
-#   POLAR_ORGANIZATION_ID    once the Polar.sh store exists
-# The free plan allows one secret per server; store the data.go.kr key and let
-# Pro users pass `license_key` per call.
+# Publisher secrets. The free plan allows one secret per server, so only the
+# data.go.kr key lives here; the public Polar.sh values are baked into the
+# Dockerfile as ENV defaults.
+secrets:
+  - name: DATA_GO_KR_API_KEY
+    required: true
+    description: data.go.kr OpenAPI key (free sign-up). Needed by the grants, real-estate and tourism tools.

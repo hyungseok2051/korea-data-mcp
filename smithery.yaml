@@ -33,7 +33,7 @@ startCommand:
         MCP_TRANSPORT: 'stdio',
         DATA_GO_KR_API_KEY: config.dataGoKrApiKey || '',
         POLAR_LICENSE_KEY: config.polarLicenseKey || '',
-        POLAR_ORGANIZATION_ID: config.polarOrganizationId || '',
-        POLAR_CHECKOUT_URL: config.polarCheckoutUrl || 'https://polar.sh/YOUR-STORE/korea-data-mcp'
+        POLAR_ORGANIZATION_ID: config.polarOrganizationId || '27647f2b-ce01-49c8-b22c-faf1d0865840',
+        POLAR_CHECKOUT_URL: config.polarCheckoutUrl || 'https://buy.polar.sh/polar_cl_8bUztRZ4qehVnn4MhW7NiFTNXdsD9C7btllrn1ADUpc'
       }
     })
