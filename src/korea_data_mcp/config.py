@@ -111,12 +111,11 @@ def polar_license_key() -> str:
 
 
 def upgrade_url() -> str:
-    """Checkout link shown in the free-tier upgrade message.
-
-    Replace ``YOUR-STORE`` once the Polar.sh store and $15/mo product exist
-    (see README → Deployment → Polar.sh).
-    """
-    return _env("POLAR_CHECKOUT_URL", "https://polar.sh/YOUR-STORE/korea-data-mcp")
+    """Checkout link shown in the free-tier upgrade message."""
+    return _env(
+        "POLAR_CHECKOUT_URL",
+        "https://buy.polar.sh/polar_cl_8bUztRZ4qehVnn4MhW7NiFTNXdsD9C7btllrn1ADUpc",
+    )
 
 
 PRO_PRICE = "$15/month"
