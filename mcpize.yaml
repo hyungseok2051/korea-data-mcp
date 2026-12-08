@@ -15,10 +15,12 @@ build:
 startCommand:
   type: http
   command: python -m korea_data_mcp
-# Publisher secrets. The free plan allows one secret per server, so only the
-# data.go.kr key lives here; the public Polar.sh values are baked into the
-# Dockerfile as ENV defaults.
+# Publisher secrets. The free plan allows one secret per server. MCPize runs on
+# US Cloud Run, where apis.data.go.kr is TCP-blocked, so this deployment reads
+# the portal through the operator's Singapore relay and needs only the relay
+# secret (DATA_GO_KR_PROXY_URL defaults to that relay in config.py). A direct
+# deployment without the relay sets DATA_GO_KR_API_KEY instead.
 secrets:
-  - name: DATA_GO_KR_API_KEY
+  - name: MCP_RELAY_SECRET
     required: true
-    description: data.go.kr OpenAPI key (free sign-up). Needed by the grants, real-estate and tourism tools.
+    description: Shared secret for the data.go.kr relay (header X-MCP-Relay-Secret). Needed by the grants, real-estate and tourism tools.
