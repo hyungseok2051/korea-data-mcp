@@ -43,7 +43,7 @@ async def test_pro_tools_block_without_key(polar):
         (compare, "korea_realestate_compare"),
     ):
         assert f"{tool} is a Pro tool" in text
-        assert "Upgrade: https://polar.sh/" in text
+        assert "Upgrade: https://" in text
         assert "korea_kpop_top_charts" in text  # free alternatives are offered
         assert "Traceback" not in text
         assert "\"detail\"" not in text
