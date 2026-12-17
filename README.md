@@ -11,7 +11,8 @@ agent can call, with three paid tools for bulk and comparison work.
 - **Free, no key** for the four entry tools — they work the moment the server runs.
 - **Official sources only**: Apple Music Marketing Tools RSS and data.go.kr
   OpenAPI (K-Startup, 기업마당, 국토교통부, 소상공인시장진흥공단, 한국관광공사).
-- **Pro ($15/month via Polar.sh)** adds bulk export, eligibility matching and
+- **Pro ($15/month via an MCPize subscription or Polar.sh)** adds bulk export,
+  eligibility matching and
   district comparison. Unlicensed calls return a friendly upgrade message, never
   an error.
 - **Markdown answers** with source and fetch time, so an agent can quote them.
@@ -142,13 +143,23 @@ scanned 700 announcements
    - https://www.k-startup.go.kr/web/contents/bizpbanc-ongoing.do?schM=view&pbancSn=179935
 ```
 
-### Pro tier — Polar.sh license key, $15/month
+### Pro tier — MCPize subscription or Polar.sh license key, $15/month
 
 | Tool | What it returns | Parameters |
 | --- | --- | --- |
 | `korea_data_bulk_export` | One structured report: chart + grants + trades + tourism, up to 100 rows per domain, with availability counts | `license_key`, `domains` (subset), `limit` ≤100, `region`, `keyword` |
 | `korea_startup_grants_match` | Open announcements filtered by target/region/keywords, sorted by closing date with D-day | `license_key`, `target`, `region`, `keywords[]`, `limit` ≤100, `only_open` |
 | `korea_realestate_compare` | District vs district: trade count, median/average price, price per m², median change, top complexes, monthly trend | `license_key`, `districts[]`, `months` 1–6 |
+
+**Two ways in, no configuration needed:**
+
+- **On MCPize** (https://korea-data-mcp.mcpize.run) a paid subscription to this
+  server is enough. The MCPize gateway adds `X-MCPize-Subscription-ID` to every
+  request from a subscriber and clients cannot set those headers themselves, so
+  the Pro tools open with no key at all. A signed-out or unsubscribed caller
+  still gets the free tools plus the upgrade link.
+- **Anywhere else**, a Polar.sh license key (`license_key` argument or
+  `POLAR_LICENSE_KEY`).
 
 Unlicensed Pro call (exactly what the agent receives — no exception):
 
@@ -172,7 +183,7 @@ Upgrade: https://polar.sh/YOUR-STORE/korea-data-mcp
 | Real estate | 5 trades, 1 district | 100 trades, 6 districts compared over 6 months |
 | Tourism | 5 places | 100 places |
 | Commercial district mix | 1 district | included per export |
-| API key | data.go.kr (free) | data.go.kr (free) + Polar license |
+| API key | data.go.kr (free) | data.go.kr (free) + MCPize subscription or Polar license |
 
 ---
 
@@ -190,11 +201,14 @@ Upgrade: https://polar.sh/YOUR-STORE/korea-data-mcp
 | `MCP_HOST` / `MCP_PORT` / `PORT` | optional | HTTP bind address, default `0.0.0.0:8000` |
 | `CACHE_TTL_*` | optional | Not exposed; tuning lives in `config.CACHE_TTL` |
 
-**Pro validation**: `POST https://api.polar.sh/v1/customer-portal/license-keys/validate`
-with `{"key", "organization_id", "benefit_id"}`. `200` = valid, `404` = invalid,
-anything else fails closed. Results are cached in-process (10 min valid, 2 min
-invalid, 30 s on network failure) so a chat session does not re-validate on every
-call.
+**Pro validation**, in this order:
+
+1. `X-MCPize-Subscription-ID` on the request — instant, no network call, no key.
+2. `POST https://api.polar.sh/v1/customer-portal/license-keys/validate`
+   with `{"key", "organization_id", "benefit_id"}`. `200` = valid, `404` = invalid,
+   anything else fails closed. Results are cached in-process (10 min valid, 2 min
+   invalid, 30 s on network failure) so a chat session does not re-validate on
+   every call.
 
 ---
 
