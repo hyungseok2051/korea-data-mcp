@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "korea-data-mcp": {
+      "type": "http",
+      "url": "https://korea-data-mcp.mcpize.run",
+      "headers": {
+        "Authorization": "Bearer ${MCPIZE_API_KEY}"
+      }
+    }
+  }
+}
