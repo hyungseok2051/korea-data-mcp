@@ -1,4 +1,6 @@
 # korea-data-mcp
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-hyungseok2051-korea-data-mcp-367ac314/badge.svg)](https://www.tensorblock.co/mcp/servers/github-hyungseok2051-korea-data-mcp-367ac314)
+
 
 **Korean public data for AI agents — one MCP server, seven tools, official sources.**
 
