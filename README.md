@@ -27,6 +27,14 @@ korea_startup_grants_match   eligibility filter, deadline-first order
 korea_realestate_compare     district vs district price comparison
 ```
 
+## Try it before you install
+
+[![korea-data-mcp MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/hyungseok2051/korea-data-mcp/badges/score.svg)](https://glama.ai/mcp/servers/hyungseok2051/korea-data-mcp)
+
+- Browse the tools and the quality score on [Glama](https://glama.ai/mcp/servers/hyungseok2051/korea-data-mcp) (maintainer verified)
+- Try the hosted endpoint without installing anything: `npx add-mcp 'https://korea-data-mcp.mcpize.run'`, Pro from $15/month on [MCPize](https://mcpize.com/mcp/korea-data-mcp)
+- Listed in the [official MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.hyungseok2051/korea-data-mcp` and on [mcpservers.org](https://mcpservers.org/servers/hyungseok2051/korea-data-mcp)
+
 ---
 
 ## Quick start
