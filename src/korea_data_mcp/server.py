@@ -7,8 +7,9 @@ Free tools answer straight from official feeds with no key:
 ``korea_realestate_trades``, ``korea_tourism_search``.
 
 Pro tools require a Polar.sh license key (``POLAR_LICENSE_KEY`` or the
-``license_key`` argument) and answer with an upgrade message when unlicensed
-instead of raising.
+``license_key`` argument) or an MCPize subscription (the gateway's
+``X-MCPize-Subscription-ID`` header), and answer with an upgrade message when
+unlicensed instead of raising.
 """
 
 from __future__ import annotations
@@ -17,9 +18,11 @@ import os
 from typing import Any
 
 try:  # mcp < 2
+    from mcp.server.fastmcp import Context  # type: ignore[no-redef]
     from mcp.server.fastmcp import FastMCP  # type: ignore[no-redef]
 except Exception:  # mcp >= 2 renamed FastMCP to MCPServer
     from mcp.server.mcpserver import MCPServer as FastMCP  # type: ignore[no-redef]
+    from mcp.server.mcpserver.context import Context  # type: ignore[no-redef]
 
 from . import __version__, config, licensing
 from .formatting import bullets, eok, header, krw, one_line, table, timestamp
@@ -32,15 +35,42 @@ charts from Apple Music Korea, the newest K-Startup / 기업마당 grant
 announcements, apartment sale prices with the local commercial mix, and the
 Korea Tourism Organization's official English attraction and festival data.
 
-Three Pro tools (Polar.sh license key, $15/month) add bulk export of up to 100
-rows per domain, eligibility-filtered grant matching sorted by deadline, and
-district-by-district price comparison.
+Three Pro tools (Polar.sh license key or an MCPize subscription, $15/month) add
+bulk export of up to 100 rows per domain, eligibility-filtered grant matching
+sorted by deadline, and district-by-district price comparison.
 
 All data comes from official sources: Apple Music Marketing Tools RSS and the
 data.go.kr OpenAPI portal (K-Startup 15125364, bizinfo 15157820, MOLIT
 15126468, SBDC 15012005, KTO English 15101753). Responses are Markdown and cite
 their source and fetch time. Amounts are KRW (억 = 100 million KRW).
 """
+
+
+def _request_headers(ctx: Any) -> dict[str, str]:
+    """HTTP headers of the current MCP request, lowercased; empty over stdio.
+
+    The MCPize gateway identifies the caller with ``X-MCPize-*`` headers, so the
+    Pro tools read them from the request the transport attached. mcp 2.x exposes
+    ``Context.headers``; mcp 1.x keeps the raw request on ``request_context``.
+    """
+    headers: Any = None
+    if ctx is not None:
+        try:
+            headers = getattr(ctx, "headers", None)
+        except Exception:  # noqa: BLE001 - a context without headers is normal
+            headers = None
+        if not headers:
+            try:
+                request = ctx.request_context.request  # type: ignore[attr-defined]
+                headers = getattr(request, "headers", None)
+            except Exception:  # noqa: BLE001
+                headers = None
+    if not headers:
+        return {}
+    try:
+        return {str(key).lower(): str(value) for key, value in dict(headers).items()}
+    except Exception:  # noqa: BLE001
+        return {}
 
 
 def _missing_key_message() -> str:
@@ -514,11 +544,13 @@ def build_server(host: str = "127.0.0.1", port: int = 8000) -> Any:
     @server.tool(
         name="korea_data_bulk_export",
         description=(
-            "Pro tool (Polar.sh license key, $15/month). Bulk export of up to 100 rows per "
+            "Pro tool (Polar.sh license key or MCPize subscription, $15/month). Bulk export "
+            "of up to 100 rows per "
             "domain across all four Korean data sets in one structured report: K-Pop chart, "
             "grant announcements, apartment trades (for `region`) and English tourism "
             "(matching `keyword`). domains defaults to all four; pass a subset such as "
-            "['grants','realestate']. Without a valid license_key the tool answers with the "
+            "['grants','realestate']. Without a valid license_key or MCPize subscription the "
+            "tool answers with the "
             "free tools and the upgrade link instead of data."
         ),
     )
@@ -528,10 +560,12 @@ def build_server(host: str = "127.0.0.1", port: int = 8000) -> Any:
         limit: int = 100,
         region: str = "11680",
         keyword: str = "",
+        ctx: Context | None = None,
     ) -> str:
-        state = await licensing.verify(license_key)
+        headers = _request_headers(ctx)
+        state = await licensing.verify(license_key, headers)
         if not state.licensed:
-            return licensing.upgrade_message("korea_data_bulk_export", state)
+            return licensing.upgrade_message("korea_data_bulk_export", state, headers)
         if not config.portal_available():
             return _missing_key_message()
         try:
@@ -640,11 +674,13 @@ def build_server(host: str = "127.0.0.1", port: int = 8000) -> Any:
     @server.tool(
         name="korea_startup_grants_match",
         description=(
-            "Pro tool (Polar.sh license key, $15/month). Eligibility-aware grant matching: "
+            "Pro tool (Polar.sh license key or MCPize subscription, $15/month). "
+            "Eligibility-aware grant matching: "
             "filters open Korean startup/SME announcements by target ('예비창업자', '중소기업', "
             "'청년'), region ('서울', '경기') and keywords, then sorts by closing date so the "
             "most urgent application is first. Returns D-day, deadline and the official link. "
-            "Without a valid license_key it answers with the free tools and upgrade link."
+            "Without a valid license_key or MCPize subscription it answers with the free tools "
+            "and upgrade link."
         ),
     )
     async def korea_startup_grants_match(
@@ -654,10 +690,12 @@ def build_server(host: str = "127.0.0.1", port: int = 8000) -> Any:
         keywords: list[str] | None = None,
         limit: int = 20,
         only_open: bool = True,
+        ctx: Context | None = None,
     ) -> str:
-        state = await licensing.verify(license_key)
+        headers = _request_headers(ctx)
+        state = await licensing.verify(license_key, headers)
         if not state.licensed:
-            return licensing.upgrade_message("korea_startup_grants_match", state)
+            return licensing.upgrade_message("korea_startup_grants_match", state, headers)
         if not config.portal_available():
             return _missing_key_message()
         try:
@@ -670,19 +708,25 @@ def build_server(host: str = "127.0.0.1", port: int = 8000) -> Any:
     @server.tool(
         name="korea_realestate_compare",
         description=(
-            "Pro tool (Polar.sh license key, $15/month). Compares reported apartment sale "
+            "Pro tool (Polar.sh license key or MCPize subscription, $15/month). Compares "
+            "reported apartment sale "
             "prices across Korean districts — for example ['강남구','서초구','마포구'] — over "
             "the last 1-6 contract months: trade count, median and average price, average "
             "price per m², median change, top complexes and a monthly trend per district. "
-            "Without a valid license_key it answers with the free tools and upgrade link."
+            "Without a valid license_key or MCPize subscription it answers with the free tools "
+            "and upgrade link."
         ),
     )
     async def korea_realestate_compare(
-        license_key: str = "", districts: list[str] | None = None, months: int = 3
+        license_key: str = "",
+        districts: list[str] | None = None,
+        months: int = 3,
+        ctx: Context | None = None,
     ) -> str:
-        state = await licensing.verify(license_key)
+        headers = _request_headers(ctx)
+        state = await licensing.verify(license_key, headers)
         if not state.licensed:
-            return licensing.upgrade_message("korea_realestate_compare", state)
+            return licensing.upgrade_message("korea_realestate_compare", state, headers)
         if not config.portal_available():
             return _missing_key_message()
         try:

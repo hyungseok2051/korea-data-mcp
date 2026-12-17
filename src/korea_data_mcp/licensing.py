@@ -1,10 +1,21 @@
-"""Polar.sh license-key gating for the Pro tools.
+"""Subscription gating for the Pro tools.
 
 A Pro tool never raises when the caller is unlicensed: it answers with a short
 explanation and the upgrade link, so an agent can relay it instead of showing a
 stack trace.
 
-Validation uses Polar's public customer-portal endpoint
+Two ways to be licensed, checked in this order:
+
+1. **MCPize subscription** — when the server runs behind the MCPize gateway and
+the request arrives with the gateway's ``X-MCPize-Subscription-ID`` header
+(added only for a caller who subscribed to this server), the Pro tools open with
+no key at all. Clients cannot forge ``X-MCPize-*`` headers: the gateway builds
+them itself and only forwards client headers that start with ``X-MCP-``. A
+signed-in caller without a subscription still carries ``X-MCPize-User-ID``,
+which is used only to explain the state back to them.
+
+2. **Polar.sh license key** — ``POLAR_LICENSE_KEY`` or the ``license_key`` tool
+argument, validated against Polar's public customer-portal endpoint
 (``POST /v1/customer-portal/license-keys/validate``, no access token needed).
 ``organization_id`` must be set by the server operator so a key from another
 Polar store cannot unlock this server. A 200 is valid, a 404 is not, anything
@@ -17,7 +28,7 @@ import asyncio
 import hashlib
 import time
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Mapping
 
 from . import config
 from .http import post_json, scrub
@@ -28,11 +39,18 @@ VALID_TTL = 600.0
 INVALID_TTL = 120.0
 UNVERIFIED_TTL = 30.0
 
+# Headers the MCPize gateway adds to every authenticated request it forwards.
+# Header names arrive lowercase in the mapping the tools read, so compare that
+# way; a client cannot set these itself.
+MCPIZE_SUBSCRIPTION_HEADER = "x-mcpize-subscription-id"
+MCPIZE_USER_HEADER = "x-mcpize-user-id"
+MCPIZE_SERVER_HEADER = "x-mcpize-server-id"
+
 
 @dataclass
 class LicenseState:
     licensed: bool
-    reason: str  # ok | missing | invalid | unverified | not_configured
+    reason: str  # ok | mcpize | missing | invalid | unverified | not_configured
     detail: str = ""
     expires_at: str | None = None
     customer_id: str | None = None
@@ -72,14 +90,65 @@ def _store(cache_key: str, state: LicenseState) -> None:
     _cache[cache_key] = (time.monotonic() + ttl, state)
 
 
-async def verify(license_key: str | None = None) -> LicenseState:
+def _header(headers: Mapping[str, str] | None, name: str) -> str:
+    """One request header, case-insensitively, or an empty string."""
+    if not headers:
+        return ""
+    value = headers.get(name)
+    if value is None:
+        lowered = name.lower()
+        for key, candidate in headers.items():
+            if str(key).lower() == lowered:
+                value = candidate
+                break
+    return (value or "").strip() if isinstance(value, str) else ""
+
+
+def mcpize_state(headers: Mapping[str, str] | None) -> LicenseState | None:
+    """Pro access from an MCPize gateway subscription, or None when absent.
+
+    ``X-MCPize-Subscription-ID`` is present only when the request comes with a
+    subscription to this server, so its presence is the entitlement. The user id
+    is kept as ``customer_id`` and only used in messages.
+    """
+    subscription_id = _header(headers, MCPIZE_SUBSCRIPTION_HEADER)
+    if not subscription_id:
+        return None
+    user_id = _header(headers, MCPIZE_USER_HEADER)
+    return LicenseState(
+        licensed=True,
+        reason="mcpize",
+        detail="Pro access is covered by an MCPize subscription to this server.",
+        customer_id=user_id or None,
+    )
+
+
+def _mcpize_viewer(headers: Mapping[str, str] | None) -> str:
+    """A short note on what the gateway told us about this caller."""
+    if _header(headers, MCPIZE_SUBSCRIPTION_HEADER):
+        return "MCPize: this request carried a subscription to this server."
+    if _header(headers, MCPIZE_USER_HEADER):
+        return (
+            "MCPize: you are signed in, but no subscription to this server came with "
+            "this request. Subscribing on MCPize opens the Pro tools with no key."
+        )
+    return ""
+
+
+async def verify(
+    license_key: str | None = None, headers: Mapping[str, str] | None = None
+) -> LicenseState:
     """Return whether this call may use the Pro tools."""
+    mcpize = mcpize_state(headers)
+    if mcpize is not None:
+        return mcpize
+
     key = (license_key or config.polar_license_key() or "").strip()
     if not key:
         return LicenseState(
             licensed=False,
             reason="missing",
-            detail="No Polar license key was provided.",
+            detail="No license key was provided.",
         )
 
     organization_id = config.polar_organization_id()
@@ -156,14 +225,19 @@ async def verify(license_key: str | None = None) -> LicenseState:
         return state
 
 
-def upgrade_message(tool_name: str, state: LicenseState) -> str:
+def upgrade_message(
+    tool_name: str, state: LicenseState, headers: Mapping[str, str] | None = None
+) -> str:
     """The friendly free-tier answer for an unlicensed Pro call."""
     lines = [f"### {tool_name} is a Pro tool", ""]
+    gateway_note = _mcpize_viewer(headers)
     if state.reason == "missing":
         lines.append(
             "No license key was found, so this call was answered as a free user. "
             f"Pro unlocks this tool and the other two Pro tools for {config.PRO_PRICE}."
         )
+        if gateway_note:
+            lines.append(gateway_note)
     elif state.reason == "not_configured":
         lines.append(state.detail)
         lines.append(
@@ -189,7 +263,7 @@ def upgrade_message(tool_name: str, state: LicenseState) -> str:
         "",
         f"Upgrade: {config.upgrade_url()}",
         "",
-        "_Pass the key as the `license_key` argument of the Pro tool, or set `POLAR_LICENSE_KEY` "
-        "on the server._",
+        "_To use the Pro tools, subscribe on MCPize (no key needed) or pass the Polar.sh "
+        "license key as the `license_key` argument, or set `POLAR_LICENSE_KEY` on the server._",
     ]
     return "\n".join(lines)
